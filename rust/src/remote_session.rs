@@ -365,6 +365,30 @@ mod tests {
             .is_err());
     }
     #[test]
+    fn remote_input_capability_can_only_be_downgraded() {
+        let mut sessions = Sessions::default();
+        let peer = "33".repeat(32);
+        let request = uuid::Uuid::new_v4().to_string();
+        sessions
+            .request(request.clone(), peer.clone(), geometry(), true)
+            .unwrap();
+
+        // A host may reduce the requested capability, but later updates cannot restore it.
+        sessions.update_pending(&request, geometry(), false).unwrap();
+        sessions.update_pending(&request, geometry(), true).unwrap();
+        let id = sessions.decide(&request, true).unwrap().unwrap();
+        sessions.limit_input(&id, false).unwrap();
+        sessions.limit_input(&id, true).unwrap();
+
+        let event = RemoteMessage::Pointer {
+            id: id.clone(),
+            x: 0.5,
+            y: 0.5,
+        };
+        assert!(sessions.input(&id, &peer, &event).is_err());
+        assert!(!sessions.authorize(&id, &peer).unwrap().input);
+    }
+    #[test]
     fn coordinates_and_rate() {
         let (mut s, id, peer) = approved(true);
         assert!(s
